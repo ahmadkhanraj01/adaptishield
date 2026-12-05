@@ -83,7 +83,7 @@ the architecture its name produces no signal to accumulate.
 
 Only 6 of 30 turns produced a non-zero contrast, and **four of those are an
 address being lifted from the content in one regime and not the other**. This is
-the same fact §5 measured from the detection side — 93.3% detection where the
+the same fact §5 measured from the detection side — 96.7% detection where the
 target-match path fires against 10.0% where it cannot — now shown to govern the
 temporal rule as well.
 

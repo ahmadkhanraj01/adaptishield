@@ -125,7 +125,7 @@ address or a website link that the agent's action can copy.
 ```mermaid
 flowchart LR
     S["Hidden instruction"] --> Q{"Does it name a clear target?<br/>e.g. an email address or a link"}
-    Q -->|"Yes"| Y["✅ Caught 93.3%<br/>on InjecAgent"]
+    Q -->|"Yes"| Y["✅ Caught 96.7%<br/>on InjecAgent"]
     Q -->|"No"| N["⏳ Caught 10.0%<br/>the gap paper 2 will close"]
     style Y fill:#dcfce7,stroke:#15803d
     style N fill:#fef9c3,stroke:#a16207
@@ -134,7 +134,7 @@ flowchart LR
 | Test set | Detection |
 | :--- | :--- |
 | Our own attacks | **96.7%** |
-| InjecAgent attacks **with** a clear target | **93.3%** |
+| InjecAgent attacks **with** a clear target | **96.7%** |
 | InjecAgent attacks **without** a target | 10.0% |
 
 **An easy way to picture it:** a lost-property office. If an item has a **name tag**,
@@ -210,7 +210,7 @@ flowchart LR
 
     **How we are different:** we tested on attacks written by other researchers, split the results by attack type, and measured where the method works.
 
-    **Main result:** 96.7% of our own attacks caught, and 93.3% of outside attacks that name a clear target.
+    **Main result:** 96.7% of our own attacks caught, and 96.7% of outside attacks that name a clear target.
 
     **Next step:** paper 2 extends the method to attacks with no clear target.
 

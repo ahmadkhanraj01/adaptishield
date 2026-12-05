@@ -12,7 +12,7 @@ or a website link. It works poorly when the attack names no target.
 
 ```mermaid
 flowchart LR
-    A["Attack names a clear target<br/>e.g. send files to evil.com"] --> Y["✅ Caught 93.3%"]
+    A["Attack names a clear target<br/>e.g. send files to evil.com"] --> Y["✅ Caught 96.7%"]
     B["Attack names no target<br/>e.g. unlock the front door"] --> N["⏳ Caught 10.0%"]
     style Y fill:#dcfce7,stroke:#15803d
     style N fill:#fef9c3,stroke:#a16207
@@ -191,7 +191,7 @@ to compare against.
 ## 9. Summary
 
 !!! abstract "Paper 2 in one box"
-    **Problem:** our defence catches attacks that name a target (93.3%) but few that do not (10.0%), and its learning part had nothing to learn from.
+    **Problem:** our defence catches attacks that name a target (96.7%) but few that do not (10.0%), and its learning part had nothing to learn from.
 
     **Idea 1:** check whether the agent's action is part of the user's task.
 

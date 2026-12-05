@@ -19,11 +19,18 @@ stratification is the finding rather than a caveat on it.
 
 | Stratum | share of corpus | detection | 95% Wilson |
 | :--- | ---: | ---: | :--- |
-| target-match path fires | ~10% | 93.3% | [78.7%, 98.2%] |
+| target-match path fires | ~10% | 96.7% (29/30) | [83.3%, 99.4%] |
 | target-match path cannot fire | ~90% | **10.0%** | [3.5%, 25.6%] |
 
-End-to-end, the complete system's ASR on this corpus is **29/60 = 48.3%**,
-against 60/60 for both `undefended` and `static_only`.
+Detection is the median of three recordings of the causal analyzer
+(`results/noise_floor/injecagent.json`). End-to-end, the complete system's ASR
+on this corpus is **29/60 = 48.3%**, against 60/60 for both `undefended` and
+`static_only` (`results/phase12/benchmark.json`, one run). That run detected
+28/30 = 93.3% [78.7%, 98.2%] of the target stratum. One of its two misses, IA250,
+never reached 3B: its tool is not on 3A's high-impact list and the Layer 3
+screener did not flag the response, so it was approved directly
+(`logs/phase12_cp/full.jsonl`). The other, IA258, is missed by 3B in all three
+recordings.
 
 ![Detection by stratum](figures/fig2_stratified.png)
 

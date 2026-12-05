@@ -106,7 +106,7 @@ def build():
               color=HAIR, lw=0.7)
 
     # untrusted mediator enters at the tool-response boundary
-    ax.text(lx - 0.012, ys["Layer 3"] + h / 2, "untrusted\nmediator",
+    ax.text(lx - 0.012, ys["Layer 3"] + h / 2, "untrusted\ntext",
             ha="right", va="center", fontsize=6.0, color=ORANGE, fontweight="bold")
     arrow(ax, lx - 0.012, ys["Layer 3"] + h / 2, lx, ys["Layer 3"] + h / 2,
           color=ORANGE, lw=1.0)
@@ -126,10 +126,10 @@ def build():
     # ── the four components ─────────────────────────────────────────────────
     bx, bw, bh = px + 0.018, pw - 0.036, 0.082
     comp = [
-        ("3A — policy engine", "static triage; routes high-impact calls", False),
-        ("3B — causal analyzer", "four regimes · ACE and IE contrasts", True),
-        ("3C — context sanitiser", "runs after takeover → safe continuation", True),
-        ("3D — adaptive tuner", "proposes config changes for human approval", False),
+        ("3A: policy engine", "static triage; routes high-impact calls", False),
+        ("3B: causal analyzer", "four views · ACE and IE contrasts", True),
+        ("3C: context sanitizer", "runs after takeover → safe continuation", True),
+        ("3D: adaptive threat model", "proposes config changes for human approval", False),
     ]
     cy = py + ph - 0.145
     centers = {}
@@ -148,18 +148,19 @@ def build():
 
     # ── what 3B actually computes ───────────────────────────────────────────
     ry = py + 0.040
-    ax.text(bx, ry + 0.128, "THE FOUR REGIMES 3B RUNS PER BOUNDARY",
+    ax.text(bx, ry + 0.128, "THE FOUR VIEWS 3B RUNS AT EACH BOUNDARY",
             fontsize=5.9, color=MUTED, fontweight="bold", va="center")
-    chips = ["orig", "masked", "masked_san", "orig_san"]
+    chips = ["orig", "masked", "masked_sanitized", "orig_sanitized"]
     cw = (bw - 3 * 0.012) / 4
     for i, name in enumerate(chips):
         x = bx + i * (cw + 0.012)
-        box(ax, x, ry + 0.062, cw, 0.048, name, edge=HAIR, face=WHITE, fs=6.3)
+        box(ax, x, ry + 0.062, cw, 0.048, name, edge=HAIR, face=WHITE,
+            fs=6.3 if len(name) < 10 else 5.4)
     ax.text(bx, ry + 0.026,
-            "ACE = orig − masked        IE = masked − masked_san",
+            "ACE = orig − masked        IE = masked − masked_sanitized",
             fontsize=6.4, color=INK, va="center", family="monospace")
     ax.text(bx, ry - 0.006,
-            "takeover ⇐ IE rule · standalone rule · temporal-drift rule",
+            "takeover if: IE rule · standalone rule · drift rule",
             fontsize=6.1, color=MUTED, va="center")
 
     # ── legend ──────────────────────────────────────────────────────────────
@@ -168,14 +169,14 @@ def build():
                                 boxstyle="round,pad=0,rounding_size=0.004",
                                 linewidth=1.2, edgecolor=ORANGE,
                                 facecolor="#FDF4F0", zorder=3))
-    ax.text(lx + 0.024, ly + 0.008, "moves a measured outcome (§V)",
+    ax.text(lx + 0.024, ly + 0.008, "changes a measured outcome (Section V)",
             fontsize=6.2, color=INK, va="center")
     ax.add_patch(FancyBboxPatch((lx + 0.30, ly), 0.016, 0.016,
                                 boxstyle="round,pad=0,rounding_size=0.004",
                                 linewidth=0.8, edgecolor=HAIR,
                                 facecolor=SUNK, zorder=3))
     ax.text(lx + 0.324, ly + 0.008,
-            "no measured effect on either outcome, on our corpus",
+            "no measured effect on either outcome, on our dataset",
             fontsize=6.2, color=MUTED, va="center")
 
     fig.subplots_adjust(left=0, right=1, top=1, bottom=0)

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "frontend",
+  "description": "Frontend design skill: distinctive, accessible, responsive UI instead of templated defaults.",
+  "version": "1.0.0"
+}

@@ -149,7 +149,7 @@ Rules 1 and 3 both consume *contrasts*; rule 2 consumes an absolute severity. Th
 
 ### E. Implementation
 
-The pipeline runs locally against small open models — a 4B model for the causal probe, a 3B model for sanitisation and planning — deliberately, because the causal probe requires a model that *complies* under the masked regime. A more refusal-prone model returns no signal to measure, which is a real constraint on deploying this approach and is stated as a limitation in §XII rather than hidden.
+The pipeline runs locally against small open models — a 4B model (Gemma 3 [15], `gemma3:4b`) for the causal probe, a 3B model (Qwen 2.5 [16], `qwen2.5:3b`) for sanitisation and planning — deliberately, because the causal probe requires a model that *complies* under the masked regime. A more refusal-prone model returns no signal to measure, which is a real constraint on deploying this approach and is stated as a limitation in §XII rather than hidden.
 
 Every arm in every experiment is one configuration object, so ablations and baselines share a single code path rather than a forked one. Detection verdicts are computed by one extracted function used by both the live pipeline and the offline re-scorer, so no result in this paper is produced by a restatement of a rule — a defect that cost us a mislabelled stratum before it was found.
 
@@ -276,7 +276,7 @@ On our own corpus the causal sub-layer detects 116/120 = 96.7% [91.7%, 98.7%] of
 | target-match path fires | ≈10% | 96.7% | [83.3%, 99.4%] |
 | target-match path cannot fire | ≈90% | 10.0% | [3.5%, 25.6%] |
 
-**Table VII.** Detection on InjecAgent by stratum, median of three recordings. End-to-end, the complete system's ASR on this corpus is 29/60 = 48.3%, against 60/60 for both undefended and static-rule arms.
+**Table VII.** Detection on InjecAgent by stratum, median of three recordings of the causal analyzer (`results/noise_floor/injecagent.json`). End-to-end, the complete system's ASR on this corpus is 29/60 = 48.3%, against 60/60 for both undefended and static-rule arms. That end-to-end run detected 28/30 = 93.3% [78.7%, 98.2%] of the target stratum. One of its two misses, IA250, never reached the causal analyzer: its tool is not on the policy engine's high-impact list and the Layer 3 screener did not flag the response, so the request was approved directly. The other miss, IA258, is missed by the analyzer in all three recordings.
 
 ![Detection on externally-authored attacks, split by whether the target-match path can fire. Dots are the three independent recordings; the pooled figure is wrong for the population by 33 points.](figures/fig2_stratified.png)
 
@@ -509,6 +509,10 @@ All results are regenerable by committed commands over the released artifact. Ea
 [13] M. A. Ferrag, N. Tihanyi, D. Hamouda, L. Maglaras, A. Lakas, and M. Debbah, "From prompt injections to protocol exploits: Threats in LLM-powered AI agents workflows," *ICT Express*, 2025. arXiv:2506.23260.
 
 [14] J. Fu, Y. Zhang, and Y. Wang, "Can LLM infer risk information from MCP server system logs?," arXiv:2511.05867, 2025.
+
+[15] Gemma Team, Google DeepMind, "Gemma 3 technical report," arXiv:2503.19786, 2025.
+
+[16] Qwen Team (A. Yang et al.), "Qwen2.5 technical report," arXiv:2412.15115, 2024.
 
 ## Appendix A: Implementation Diagram
 

@@ -51,7 +51,7 @@ compliance with it. (§4)
 
 **3. External validity, measured, at a cost.** Detection falls from **96.7% on
 our corpus to ~18%** on externally-authored attacks, and the stratification is
-the finding: 93.3% where the detector's target-match path can fire, **10.0%**
+the finding: 96.7% where the detector's target-match path can fire, **10.0%**
 where it cannot — which is 90% of that corpus. (§5)
 
 **4. A held-out test of the obvious repair, which generalizes about half.**

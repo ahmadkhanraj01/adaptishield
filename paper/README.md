@@ -71,6 +71,21 @@ belong behind that guarantee. It does encode one result — 3B and 3C are drawn 
 colour because they are the only components that move an outcome, and the rest
 are drawn muted.
 
+## Rewrite after the supervisor's review (November 2026)
+
+The supervisor's 24 comments on the abstract and introduction (`paper-writing-plan.md`)
+ask for plain words, contribution first, short sentences and the author's own voice.
+The rewrite goes section by section with the `/paper-section` skill
+(`.claude/skills/paper-section/SKILL.md`), one `.docx` per section:
+
+| Section | Draft | Worklog | State |
+| :--- | :--- | :--- | :--- |
+| III–IV Methodology | `methodology-draft.docx` (draft 2) | `methodology-worklog.md` | 🟡 draft 2 done; Fig. 1 regenerated; author rewrite pending |
+
+These drafts are working copies the author edits by hand in Word, so the
+"never edit the .docx" rule above does not apply to them. When a section is final,
+its text goes back into `manuscript.md` and the submission `.docx` is rebuilt from there.
+
 ## Two decks, two audiences
 
 Both are generated, and both refuse to save a slide whose heading would wrap into

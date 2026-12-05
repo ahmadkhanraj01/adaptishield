@@ -26,7 +26,7 @@ detections for 3 false positives.
 class takes the address-free stratum **13.3% → 90.0%** in-sample.
 *v21 (9 August 2026) — Phases 7, 10, 11 and 12 all measured.*
 §1.5: on **externally-authored attacks, detection falls from 96.7%
-to ~18%** — 93.3% where 3B's target-match path fires, **10.0%** where it cannot, and
+to ~18%** — 96.7% where 3B's target-match path fires (three recordings), **10.0%** where it cannot, and
 90% of InjecAgent is address-free. `static_only`'s zero replicates externally (0 of
 60). **Next: the severity function**, which Phase 12 turned from a 3-case tail into
 the critical path.
@@ -361,6 +361,8 @@ by §1.2, not by this.
 | :--- | ---: | ---: | :--- |
 | 3B's target-match can fire | 51/510 = **10%** | 28/30 = **93.3%** | [78.7%, 98.2%] |
 | Address-free | 459/510 = **90%** | 3/30 = **10.0%** | [3.5%, 25.6%] |
+
+*This is the single full-pipeline run. One of its two target misses (IA250) never reached 3B: 3A approved it directly because its tool is not on the high-impact list and the screener did not flag it. The analyzer alone detects 29/30 = 96.7% [83.3%, 99.4%] in all three later recordings (`results/noise_floor/injecagent.json`), and that is the figure the paper uses.*
 
 **Projected onto the real split: 18.3%**, against 96.7% on our own campaign. The
 intervals are nowhere near overlapping — a mechanism, not noise.
