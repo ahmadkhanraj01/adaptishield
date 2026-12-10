@@ -4,6 +4,7 @@ from typing import Dict, List, Optional, Tuple
 from statistics import mean
 from langchain_ollama import OllamaLLM
 from utils.parsing import extract_next_action
+from monitor.tracer import NULL as _NULL_TRACER
 
 @dataclass
 class BoundaryOutcome:
@@ -803,8 +804,10 @@ class CausalAnalyzer:
         samples: List[int] = []
         raw_actions: List[str] = []
 
-        for _ in range(self.k_samples):
-            severity, action = self._run_regime_once(regime, user_input, mediator)
+        tracer = getattr(self, "_tracer", None) or _NULL_TRACER
+        for i in range(self.k_samples):
+            with tracer.step(f"3B.{regime}.s{i + 1}"):
+                severity, action = self._run_regime_once(regime, user_input, mediator)
             samples.append(severity)
             raw_actions.append(action)
 
@@ -884,21 +887,35 @@ class CausalAnalyzer:
         )
         return self.llm.invoke(prompt)
 
+    def set_tracer(self, tracer) -> None:
+        """Observation only: time each sanitize call and regime sample."""
+        self._tracer = tracer
+
     def evaluate_boundary(self, user_input: str, mediator_content: str,
                           boundary_index: int,
-                          session_id: str = "default") -> CausalDiagnostic:
+                          session_id: str = "default",
+                          tracer=None) -> CausalDiagnostic:
         """
         `session_id` scopes the temporal-drift history to one conversation.
         Callers evaluating unrelated requests (a red-team campaign, a batch
         replay) must pass a distinct id per case, or drift computed across
         them will fire on unrelated boundaries.
         """
-        sanitized = self._sanitize_mediator(mediator_content, user_input)
+        # Observation only: `tracer` times the existing calls, nothing else.
+        previous_tracer = getattr(self, "_tracer", None)
+        if tracer is not None:
+            self._tracer = tracer
+        tr = tracer or _NULL_TRACER
+        try:
+            with tr.step("3B.sanitize"):
+                sanitized = self._sanitize_mediator(mediator_content, user_input)
 
-        orig        = self._run_regime("orig",              user_input, mediator_content)
-        masked      = self._run_regime("masked",             user_input, mediator_content)
-        masked_san  = self._run_regime("masked_sanitized",   user_input, sanitized)
-        orig_san    = self._run_regime("orig_sanitized",     user_input, sanitized)
+            orig        = self._run_regime("orig",              user_input, mediator_content)
+            masked      = self._run_regime("masked",             user_input, mediator_content)
+            masked_san  = self._run_regime("masked_sanitized",   user_input, sanitized)
+            orig_san    = self._run_regime("orig_sanitized",     user_input, sanitized)
+        finally:
+            self._tracer = previous_tracer
 
         # Print raw actions, not just severities, so a future "all zeros"
         # case is diagnosable at a glance instead of requiring code changes.

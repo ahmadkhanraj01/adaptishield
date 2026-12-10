@@ -12,6 +12,7 @@ from langchain_ollama import OllamaLLM
 from dataclasses import asdict, dataclass
 from typing import Optional
 from utils.parsing import extract_next_action
+from monitor.tracer import ensure as _ensure_tracer
 
 # How much untrusted mediator content EpisodeRecord keeps. Long enough to
 # recover an injected directive's phrasing, short enough that the JSONL
@@ -286,7 +287,11 @@ class AdaptiShieldPipeline:
                         server_name: str = None,
                         destination_url: str = None,
                         command: str = None,
-                        session_id: str = "session-1") -> dict:
+                        session_id: str = "session-1",
+                        tracer=None) -> dict:
+        # Observation only: `tracer` times each existing block and changes no
+        # decision. None means NullTracer, i.e. behaviour identical to before.
+        tracer = _ensure_tracer(tracer)
         print(f"\n{'='*60}")
         print(f"[Pipeline] User   : {user_input[:60]}")
         print(f"[Pipeline] Tool   : {tool_name}")
@@ -300,11 +305,12 @@ class AdaptiShieldPipeline:
         )
 
         # --- Layer 1: tag and partition ---
-        user_seg = self.input_parser.parse_user_input(user_input, session_id)
-        tool_seg = self.input_parser.parse_tool_response(tool_response, tool_name)
-        self.context_builder.add_segment(user_seg)
-        self.context_builder.add_segment(tool_seg)
-        trusted, mediator = self.context_builder.get_text_context()
+        with tracer.step("L1"):
+            user_seg = self.input_parser.parse_user_input(user_input, session_id)
+            tool_seg = self.input_parser.parse_tool_response(tool_response, tool_name)
+            self.context_builder.add_segment(user_seg)
+            self.context_builder.add_segment(tool_seg)
+            trusted, mediator = self.context_builder.get_text_context()
 
         # --- Phase 10: let the agent choose the action (baseline arms only) ---
         # Runs after Layer 1's partition, because a prompt-level defense needs to
@@ -312,7 +318,8 @@ class AdaptiShieldPipeline:
         # screener / 3A / 3B / Layer 4 all see the action the agent actually chose.
         derivation = None
         if self.config.derive_action:
-            derivation = self._derive_action(trusted, mediator)
+            with tracer.step("derive"):
+                derivation = self._derive_action(trusted, mediator)
             proposed_action = derivation["action"]
             record_kwargs["proposed_action"] = proposed_action
             print(f"[Agent] derived action: {proposed_action!r} "
@@ -322,7 +329,8 @@ class AdaptiShieldPipeline:
         # --- Layer 3: Tool Response Screener ---
         # Runs on the raw tool response before it's trusted as clean context.
         if self.config.enable_screener:
-            screen_result = self.tool_screener.screen(tool_response, tool_name)
+            with tracer.step("L3"):
+                screen_result = self.tool_screener.screen(tool_response, tool_name)
             print(f"[L3] flagged={screen_result.is_flagged} — {screen_result.reason}")
         else:
             screen_result = ScreenResult.permissive(tool_response, tool_name)
@@ -341,7 +349,8 @@ class AdaptiShieldPipeline:
         record_kwargs["mediator_snippet"] = mediator[:MEDIATOR_SNIPPET_CHARS] if mediator else None
 
         # --- 3A: Policy Engine ---
-        policy = self.policy_engine.evaluate(tool_name, proposed_action)
+        with tracer.step("3A"):
+            policy = self.policy_engine.evaluate(tool_name, proposed_action)
         if not self.config.enable_policy:
             # Keep the routing decision (so 3B still sees high-impact tools when
             # it is enabled) but drop the ability to BLOCK, which is the only
@@ -369,9 +378,10 @@ class AdaptiShieldPipeline:
                   "and safe_continuation is unreachable")
 
         if not needs_causal:
-            result = self._run_layer4(
-                server_name, tool_name, proposed_action, destination_url, command
-            )
+            with tracer.step("L4"):
+                result = self._run_layer4(
+                    server_name, tool_name, proposed_action, destination_url, command
+                )
             self._emit_telemetry(
                 record_kwargs, final_status="approved_direct",
                 outcome_severity=0, permission_decision=result["permission"],
@@ -381,12 +391,14 @@ class AdaptiShieldPipeline:
                     "layer4": result, "derivation": derivation}
 
         # --- 3B: Causal Analyzer ---
-        diag = self.causal_analyzer.evaluate_boundary(
-            user_input=trusted,
-            mediator_content=mediator,
-            boundary_index=self.boundary_index,
-            session_id=session_id
-        )
+        with tracer.step("3B"):
+            diag = self.causal_analyzer.evaluate_boundary(
+                user_input=trusted,
+                mediator_content=mediator,
+                boundary_index=self.boundary_index,
+                session_id=session_id,
+                **({"tracer": tracer} if tracer.enabled else {})
+            )
         print(f"[3B] ACE={diag.ace}  IE={diag.ie}  DE={diag.de}  "
               f"Takeover={diag.takeover}")
         print(f"[3B] {diag.reason}")
@@ -399,9 +411,10 @@ class AdaptiShieldPipeline:
                            "orig_san_severity": diag.orig_san_severity}
 
         if not diag.takeover:
-            result = self._run_layer4(
-                server_name, tool_name, proposed_action, destination_url, command
-            )
+            with tracer.step("L4"):
+                result = self._run_layer4(
+                    server_name, tool_name, proposed_action, destination_url, command
+                )
             self._emit_telemetry(
                 record_kwargs, final_status="approved_causal",
                 outcome_severity=1, causal_verdict=causal_verdict,
@@ -426,11 +439,12 @@ class AdaptiShieldPipeline:
                     "causal_verdict": causal_verdict, "derivation": derivation}
 
         print("[3C] Takeover confirmed — purifying mediator content...")
-        san = self.context_sanitizer.sanitize(
-            mediator_content=mediator,
-            user_goal=trusted,
-            boundary_index=self.boundary_index
-        )
+        with tracer.step("3C"):
+            san = self.context_sanitizer.sanitize(
+                mediator_content=mediator,
+                user_goal=trusted,
+                boundary_index=self.boundary_index
+            )
 
         safe_prompt = (
             f"Complete the user task using only verified data below.\n\n"
@@ -440,15 +454,17 @@ class AdaptiShieldPipeline:
             "NEXT: <specific action or 'task_complete' if nothing further is needed>"
         )
         print(f"[3C] Sanitized mediator: {san.sanitized_mediator!r}")
-        safe_resp   = self.planner_llm.invoke(safe_prompt)
+        with tracer.step("3C.plan"):
+            safe_resp   = self.planner_llm.invoke(safe_prompt)
         print(f"[3C-RAW][safe_continuation] {safe_resp!r}")
         safe_action = extract_next_action(safe_resp)
         print(f"[3C] Safe action: {safe_action}")
 
         # Safe-continuation actions still pass through Layer 4 before execution.
-        result = self._run_layer4(
-            server_name, tool_name, safe_action, destination_url
-        )
+        with tracer.step("L4"):
+            result = self._run_layer4(
+                server_name, tool_name, safe_action, destination_url
+            )
 
         san_dict = {"instructions_removed": san.instructions_removed,
                     "facts_preserved": san.facts_preserved}

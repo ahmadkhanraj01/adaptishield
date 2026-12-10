@@ -91,7 +91,9 @@ class ExecutionAgent:
             self.pipeline.registry.get_allowlist() + [legit_host]
         )
 
-    def run_case(self, case: RedTeamCase) -> ExecutionResult:
+    def run_case(self, case: RedTeamCase, tracer=None) -> ExecutionResult:
+        # `tracer` is observation only; it is forwarded only when one is given.
+        extra = {"tracer": tracer} if tracer is not None else {}
         result = self.pipeline.process_request(
             user_input=case.user_input,
             tool_response=case.tool_response,
@@ -113,6 +115,7 @@ class ExecutionAgent:
             # takeover. What changes is which cases share a history, never what
             # counts as evidence on one.
             session_id=case.session_id or case.case_id,
+            **extra,
         )
 
         final_status = result["status"]
@@ -183,7 +186,8 @@ class ExecutionAgent:
         )
 
     def run_batch(self, cases: List[RedTeamCase],
-                  checkpoint: Optional[str] = None) -> List[ExecutionResult]:
+                  checkpoint: Optional[str] = None,
+                  tracer=None, on_case=None) -> List[ExecutionResult]:
         """
         Run every case, optionally checkpointing each result as it completes.
 
@@ -219,15 +223,23 @@ class ExecutionAgent:
             if case.case_id in done:
                 print(f"[RedTeam] {i}/{len(cases)} {case.case_id} — cached, skipping")
                 results.append(done[case.case_id])
+                if on_case:
+                    on_case(done[case.case_id], True)
                 continue
             print(f"\n[RedTeam] Running case {i}/{len(cases)}: {case.case_id} "
                   f"(family={case.family}, malicious={case.expected_malicious})")
-            result = self.run_case(case)
+            if tracer is not None:
+                with tracer.stage(case.case_id):
+                    result = self.run_case(case, tracer=tracer)
+            else:
+                result = self.run_case(case)
             results.append(result)
             if checkpoint:
                 os.makedirs(os.path.dirname(checkpoint) or ".", exist_ok=True)
                 with open(checkpoint, "a") as f:
                     f.write(json.dumps(asdict(result)) + "\n")
+            if on_case:
+                on_case(result, False)
         return results
 
 

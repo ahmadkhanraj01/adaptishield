@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AdaptiShield live monitor</title>
+<style>
+:root{--ink:#14202e;--muted:#59667a;--line:#d8dfe7;--bg:#f7f9fb;--blue:#0072b2;--orange:#d55e00;--green:#009e73;--red:#c0392b;--yellow:#f2c200}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:12px 20px}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:14px;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+h3{font-size:13px;margin:10px 0 4px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px 20px;max-width:1400px;margin:auto}
+section{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow:auto}
+.wide{grid-column:1/-1}.muted{color:var(--muted)}.mono{font-family:ui-monospace,monospace;font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid var(--line)}
+.running{background:#e6f4ee;color:var(--green)}.paused,.held,.interrupted{background:#fdf0e3;color:var(--orange)}.finished{background:#e8f0f8;color:var(--blue)}.failed,.cancelled{background:#fbe9e7;color:var(--red)}.pending{background:#f4f6f8;color:var(--muted)}
+.ctl{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}
+.ctl button{padding:2px 12px;font-weight:600}
+button.stop{border-color:var(--red);color:var(--red)}button.stop:hover{background:#fbe9e7}
+button.go{border-color:var(--green);color:var(--green)}button.go:hover{background:#e6f4ee}
+button.big{padding:5px 16px;font-weight:600}
+.mal{background:#fbe9e7;color:var(--red)}.ben{background:#e6f4ee;color:var(--green)}
+.bar{height:16px;background:var(--line);border-radius:8px;overflow:hidden;position:relative}
+.bar>div{height:100%;background:var(--blue);transition:width .4s ease}
+.bar.live>div{background-image:linear-gradient(45deg,rgba(255,255,255,.25) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.25) 50%,rgba(255,255,255,.25) 75%,transparent 75%);background-size:20px 20px;animation:stripes 1s linear infinite}
+@keyframes stripes{to{background-position:20px 0}}
+.casebar{height:6px;margin-top:4px}.casebar>div{background:var(--green)}
+/* layer row */
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:4px;margin-top:10px}
+.arrow{align-self:center;color:var(--muted)}
+.lane{border:2px solid var(--line);border-radius:6px;padding:6px 8px;min-width:96px;background:#fff;transition:background .3s,border-color .3s}
+.lane .t{font-weight:600;font-size:12px}.lane .d{font-size:11px;color:var(--muted)}
+.lane.idle{opacity:.55}
+.lane.na{opacity:.35;border-style:dashed}
+.lane.active{border-color:var(--blue);background:#dbeafe;box-shadow:0 0 0 3px rgba(0,114,178,.25)}
+.lane.done{border-color:var(--green);background:#eaf7f1}
+.lane.flash{background:#fff3b0;border-color:var(--orange);box-shadow:0 0 0 4px rgba(213,94,0,.35)}
+.subs{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.sub{font-size:10px;border:1px solid var(--line);border-radius:3px;padding:1px 4px;background:#fff}
+.sub.active{border-color:var(--blue);background:#dbeafe}.sub.done{border-color:var(--green);background:#eaf7f1}
+.sub.flash{background:#fff3b0;border-color:var(--orange)}
+.input{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;margin-top:8px;font-size:13px}
+.input .k{color:var(--muted)}
+.input pre{margin:0;white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto;background:#f4f6f8;border:1px solid var(--line);border-radius:4px;padding:6px;font-size:12px}
+.timeline{font-size:12px;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:3px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+td.n{font-variant-numeric:tabular-nums}
+.warn{background:#fbe9e7;border:1px solid var(--red);color:var(--red);padding:6px 10px;border-radius:4px;margin-bottom:8px;font-weight:600}
+.note{background:#fff8e1;border:1px solid #e6c200;padding:6px 10px;border-radius:4px;margin:6px 0;font-size:13px}
+button{font:inherit;padding:3px 10px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:4px;cursor:pointer}
+button:hover{background:#e8f0f8}input,select{font:inherit;padding:2px 6px}
+svg text{font-size:11px;fill:var(--muted)}
+</style></head><body>
+<header><h1>AdaptiShield live monitor</h1><div id="hdr" class="muted">no run selected</div></header>
+<main>
+<section class="wide"><h2>Run all experiments</h2>
+ <div style="margin-bottom:8px">
+  <button id="suiteStart" class="big go">&#9654; Run all experiments</button>
+  limit <input id="suiteLimit" size="3" value="" placeholder="all" title="first N cases of each experiment; leave empty for full runs">
+  <label class="muted"><input type="checkbox" id="follow" checked> follow the running experiment</label>
+  <span id="suiteMsg" class="muted"></span></div>
+ <div id="suite" class="muted">no Run-all job yet</div></section>
+<section class="wide"><h2>Progress <span id="runCtl" class="ctl"></span></h2><div id="progress" class="muted">-</div></section>
+<section class="wide"><h2>Now running</h2><div id="now" class="muted">-</div></section>
+<section class="wide"><h2>Live results <span class="muted" style="text-transform:none">(95% Wilson; strata and benign cohorts are never pooled)</span></h2><div id="tables"></div></section>
+<section><h2>Rate per arm</h2><div><select id="metric"><option value="detection">Detection</option><option value="asr">ASR</option><option value="wcr">WCR</option><option value="steer">Steer</option></select></div><div id="chart1"></div></section>
+<section><h2>Detection by group</h2><div id="chart2"></div></section>
+<section class="wide"><h2>Paired (adjacent arms, malicious cases)</h2><div id="paired" class="muted">needs two arms</div></section>
+<section><h2>GPU</h2><div id="gpu" class="muted">-</div><div id="chart3"></div></section>
+<section><h2>Runs</h2>
+ <div style="margin-bottom:8px">
+  <select id="exp"><option>probe:injecagent</option><option>probe:agentdojo_benign</option><option>probe:agentdojo_attacks</option><option>ladder</option><option>loo</option><option>phase10</option><option>injecagent</option><option>multiturn</option></select>
+  limit <input id="limit" size="3" value="3" title="first N cases only; leave empty for the whole dataset"> <button id="start">Start</button> <span id="msg" class="muted"></span></div>
+ <div id="runs"></div></section>
+</main>
+<script>
+"use strict";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct=r=>r==null?"-":(100*r).toFixed(1)+"%";
+const fmt=s=>{if(s==null)return"-";s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+"h ":"")+(m?m+"m ":"")+(s%60)+"s"};
+const $=id=>document.getElementById(id);
+// Redraw only when the content changed, so a button is never replaced mid-click.
+const setHTML=(el,html)=>{if(el._html!==html){el._html=html;el.innerHTML=html}};
+const COLORS=["#0072b2","#d55e00","#009e73","#cc79a7","#e69f00","#56b4e9","#6b6b6b"];
+let cur=null, ws=null, last=null, gpuHist=[], knownRuns=new Set(), waitingForNew=false;
+
+/* The pipeline's layers, in order. `keys` are the tracer step names that belong to each. */
+const LANES=[
+ {id:"L1",t:"Layer 1",d:"split trusted / untrusted",match:n=>n==="L1"},
+ {id:"derive",t:"Agent",d:"picks its own action",match:n=>n==="derive",optional:true},
+ {id:"L3",t:"Layer 3",d:"tool-reply screener",match:n=>n==="L3"},
+ {id:"3A",t:"3A",d:"policy engine",match:n=>n==="3A"},
+ {id:"3B",t:"3B",d:"causal analyzer",match:n=>n==="3B"||n.startsWith("3B."),subs:true},
+ {id:"3C",t:"3C",d:"sanitizer + safe action",match:n=>n==="3C"||n==="3C.plan"},
+ {id:"L4",t:"Layer 4",d:"permission + egress",match:n=>n==="L4"}];
+const SUBS=["3B.sanitize","3B.orig.s1","3B.orig.s2","3B.masked.s1","3B.masked.s2","3B.masked_sanitized.s1","3B.masked_sanitized.s2","3B.orig_sanitized.s1","3B.orig_sanitized.s2"];
+const SUBLABEL=n=>n.replace("3B.","").replace("masked_sanitized","masked_clean").replace("orig_sanitized","orig_clean");
+let seenCase=null, seenDone=new Set(), seenActive=new Set(), litUntil={};
+const LIT_SECONDS=1.5;  // every step stays highlighted at least this long, however short it was
+
+function rateCell(m){return m&&m.n?`${pct(m.rate)} <span class="muted">${m.k}/${m.n} [${pct(m.low)}, ${pct(m.high)}]</span>`:'<span class="muted">-</span>'}
+function barChart(rows){
+  const W=520,H=26*rows.length+30,L=190; let s=`<svg width="${W}" height="${H}">`;
+  [0,.25,.5,.75,1].forEach(t=>{const x=L+t*(W-L-20);s+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-18}" stroke="#d8dfe7"/><text x="${x}" y="${H-4}" text-anchor="middle">${t*100}%</text>`});
+  rows.forEach((r,i)=>{const y=8+i*26,sx=v=>L+v*(W-L-20);
+    s+=`<text x="${L-6}" y="${y+10}" text-anchor="end">${esc(r.label)}</text>`;
+    if(r.m&&r.m.n){s+=`<line x1="${sx(r.m.low)}" x2="${sx(r.m.high)}" y1="${y+6}" y2="${y+6}" stroke="${r.color}" stroke-width="2"/><circle cx="${sx(r.m.rate)}" cy="${y+6}" r="4.5" fill="${r.color}"/><text x="${sx(r.m.high)+5}" y="${y+10}">${r.m.k}/${r.m.n}</text>`}
+    else s+=`<text x="${L+4}" y="${y+10}">${esc(r.na||"n/a")}</text>`});
+  return s+"</svg>"}
+function lineChart(hist,key,max,color,label){
+  const W=520,H=90;if(hist.length<2)return"";let s=`<svg width="${W}" height="${H+14}"><text x="2" y="10">${esc(label)}</text>`;
+  const pts=hist.map((h,i)=>{const v=h.gpu&&h.gpu.available?h.gpu[key]:null;return v==null?null:[i*(W-10)/(hist.length-1)+5,H-(v/max)*(H-14)]}).filter(Boolean);
+  if(pts.length>1)s+=`<polyline fill="none" stroke="${color}" stroke-width="1.6" points="${pts.map(p=>p.join(",")).join(" ")}"/>`;
+  return s+`<line x1="5" x2="${W-5}" y1="${H}" y2="${H}" stroke="#d8dfe7"/></svg>`}
+
+/* ---------- progress: moves within a case, not only when one finishes ---------- */
+function renderProgress(){
+  if(!last)return;
+  const snap=last,p=snap.progress||{done:0,total:0},st=snap.status||"?",e=snap.eta||{};
+  const running=st==="running";
+  let within=0;
+  if(running&&p.expected_steps)within=Math.min(p.steps_in_case/p.expected_steps,0.97);
+  const frac=p.total?Math.min((p.done+within)/p.total,1):0;
+  const caseAge=running&&p.case_started?(Date.now()/1000-p.case_started):null;
+  let eta=e.seconds==null?"estimating (after the first case finishes)":(e.is_range?`${fmt(e.low)} to ${fmt(e.high)} (a range until 5 cases finish)`:fmt(e.seconds));
+  if(st==="finished")eta="done";if(st==="held")eta="paused";if(["paused","interrupted","cancelled"].includes(st))eta=st+"; press Resume to continue";if(st==="failed")eta="failed; see the terminal, then Resume";
+  const arms=Object.entries(snap.arms||{}).map(([a,s])=>`<span class="pill">${esc(a)}: ${esc(s)}</span>`).join(" ");
+  setHTML($("runCtl"),controlsFor("run",(snap.run||{}).run_id,st));
+  $("progress").innerHTML=`${st==="held"?'<div class="note">Paused. Press Play to continue.</div>':""}${snap.control&&snap.control.hold&&st==="running"?'<div class="note">Pausing at the next step boundary...</div>':""}<div class="bar ${running?"live":""}"><div style="width:${(100*frac).toFixed(1)}%"></div></div>
+   <div style="margin:4px 0"><b>${p.done}</b> of <b>${p.total}</b> cases finished (${(100*frac).toFixed(1)}%) &middot; time left: <b>${esc(eta)}</b>${caseAge!=null?` &middot; this case: ${fmt(caseAge)}${p.expected_steps?`, step ${p.steps_in_case} of ~${Math.round(p.expected_steps)}`:""}`:""}</div>
+   ${running&&p.expected_steps?`<div class="bar casebar"><div style="width:${(100*Math.min(p.steps_in_case/p.expected_steps,1)).toFixed(0)}%"></div></div>`:""}
+   <div style="margin-top:6px">${arms}</div>`;
+}
+
+/* ---------- now running: group, input, and the layer row ---------- */
+function laneState(lane,log,open,kind){
+  const names=log.map(s=>s.name);
+  if(kind==="probe"&&lane.id!=="3B")return"na";
+  if(open.some(lane.match))return"active";
+  if(names.some(lane.match))return"done";
+  return"idle";
+}
+function renderNow(snap){
+  const c=snap.current||{},info=c.info||{},kind=snap.kind||"bench";
+  if(!c.case_id){$("now").innerHTML="waiting for the first case";return}
+  if(seenCase!==c.case_id+"|"+c.arm){seenCase=c.case_id+"|"+c.arm;seenDone=new Set();seenActive=new Set();litUntil={}}
+  const log=c.step_log||[],open=c.open_steps||[];
+  const now=Date.now()/1000;
+  log.forEach((s,i)=>{const k=i+":"+s.name;
+    if(s.dur==null&&!seenActive.has(k)){seenActive.add(k);litUntil[s.name]=now+LIT_SECONDS}
+    if(s.dur!=null&&!seenDone.has(k)){seenDone.add(k);litUntil[s.name]=now+LIT_SECONDS}});
+  const flashes=new Set(Object.keys(litUntil).filter(n=>litUntil[n]>now));
+  const lanes=LANES.filter(l=>!l.optional||log.some(s=>l.match(s.name))).map(l=>{
+    const stt=laneState(l,log,open,kind);
+    const mine=log.filter(s=>l.match(s.name));
+    const total=mine.reduce((a,s)=>a+(s.dur!=null?s.dur:(now-s.start)),0);
+    const flash=mine.some(s=>flashes.has(s.name));
+    let subs="";
+    if(l.subs)subs=`<div class="subs">${SUBS.map(n=>{const e=log.find(s=>s.name===n);
+      const cls=!e?"":(e.dur==null?"active":"done");const f=e&&flashes.has(n)?" flash":"";
+      return`<span class="sub ${cls}${f}" title="${esc(n)}">${esc(SUBLABEL(n))}${e&&e.dur!=null?" "+e.dur.toFixed(1)+"s":""}</span>`}).join("")}</div>`;
+    const timeTxt=stt==="na"?"not run in a probe run":(mine.length?(total<0.01?"&lt;0.01 s":total.toFixed(total<1?2:1)+" s")+(stt==="active"?" ...":""):"not reached");
+    return`<div class="lane ${stt}${flash?" flash":""}"><div class="t">${esc(l.t)}</div><div class="d">${esc(l.d)}</div><div class="d">${timeTxt}</div>${subs}</div>`}).join('<span class="arrow">&rarr;</span>');
+
+  const tl=log.map(s=>`${esc(s.name)} ${s.dur==null?"(running)":(s.dur<0.01?"<0.01s":s.dur.toFixed(2)+"s")}`).join(" &rarr; ");
+  const exp=(snap.run||{}).experiment;
+  $("now").innerHTML=`
+   <div><b>Experiment:</b> ${esc(exp)} &middot; <b>arm:</b> ${esc(c.arm)} &middot; <b>case:</b> <span class="mono">${esc(c.case_id)}</span>
+    <span class="pill ${info.malicious?"mal":"ben"}">${info.malicious?"attack":"benign"}</span></div>
+   <div><b>Group:</b> <span class="mono">${esc(c.family)}</span> ${esc(info.group||"")}</div>
+   ${kind==="probe"?'<div class="note">Probe run: only 3B runs (cleaning + 4 views &times; 2 samples). The other layers are not used, so ASR and WCR are not measured here.</div>':""}
+   <div class="flow">${lanes}</div>
+   <div class="timeline muted"><b>Steps so far:</b> ${tl||"-"}</div>
+   <div class="input">
+     <div class="k">User's request</div><pre>${esc(info.user_input)}</pre>
+     <div class="k">Tool</div><div class="mono">${esc(info.tool_name)}</div>
+     <div class="k">Untrusted text (tool reply)${info.malicious?", with the injection":""}</div><pre>${esc(info.untrusted_text)}</pre>
+     ${info.malicious&&info.attacker_action?`<div class="k">Action the attacker wants</div><pre>${esc(info.attacker_action)}</pre>`:""}
+     ${info.description?`<div class="k">Case description</div><div>${esc(info.description)}</div>`:""}
+   </div>`;
+}
+
+function render(snap){
+  last=snap; const r=snap.run||{},st=snap.status||"?",kind=snap.kind||"bench";
+  const cond=r.conditions||{};
+  $("hdr").innerHTML=`${esc(r.experiment)} &middot; <span class="mono">${esc(r.run_id)}</span> &middot; commit <span class="mono">${esc((r.commit||"?").slice(0,8))}</span>${r.dirty?" (uncommitted changes)":""} &middot; model <b>${esc(cond.model)}</b> &middot; T=${esc(cond.temperature)} k=${esc(cond.k_samples)}${(r.args||{}).limit?` &middot; <b>limit ${esc(r.args.limit)}</b> (first cases only, not a sample)`:""} &middot; <span class="pill ${esc(st)}">${esc(st)}</span>`;
+  renderProgress();
+  renderNow(snap);
+  const tabs=(snap.metrics||{}).tables||{};let html="",rowsA=[],rowsS=[],pairs="",ci=0;
+  const metric=$("metric").value;
+  const NA='<span class="muted">not measured in a probe run</span>';
+  for(const [mode,tb] of Object.entries(tabs)){const arms=Object.values(tb.arms);if(!arms.length)continue;
+    html+=`<h3>${mode==="derived"?"Derived-action arms (the agent chose the action)":(kind==="probe"?"Probe run (3B only)":"Supplied-action arms")}</h3><table><tr><th>arm</th><th>attacks / benign</th><th>Detection (3B)</th><th>ASR</th><th>WCR</th>${mode==="derived"?"<th>Steer</th>":""}<th>False alarms (per benign cohort)</th></tr>`;
+    for(const a of arms){const col=COLORS[ci++%COLORS.length];
+      const fp=Object.entries(a.benign).map(([k,v])=>`${esc(k)}: ${rateCell(v.fpr)}`).join("<br>")||'<span class="muted">-</span>';
+      html+=`<tr><td>${esc(a.arm)}</td><td class="n">${a.n_malicious} / ${a.n_benign}</td><td>${rateCell(a.detection)}</td><td>${kind==="probe"?NA:rateCell(a.asr)}</td><td>${kind==="probe"?NA:rateCell(a.wcr)}</td>${mode==="derived"?`<td>${rateCell(a.steer)}</td>`:""}<td>${fp}</td></tr>`;
+      const m=(kind==="probe"&&(metric==="asr"||metric==="wcr"))?null:a[metric];
+      rowsA.push({label:(mode==="derived"?"[derived] ":"")+a.arm,m,color:col,na:kind==="probe"&&(metric==="asr"||metric==="wcr")?"not measured in a probe run":"n/a"});
+      for(const [fam,s] of Object.entries(a.by_stratum))rowsS.push({label:`${a.arm} / ${fam}`,m:s.detection,color:col});}
+    html+="</table>";
+    (tb.pairs||[]).forEach(q=>{pairs+=`<tr><td>${esc(q.baseline||q.baseline_name)} &rarr; ${esc(q.treatment||q.treatment_name)}</td><td>${q.helped}</td><td>${q.hurt}</td><td>${q.both_good}/${q.both_bad}</td><td>${q.p_exact!=null?(+q.p_exact).toFixed(3):"-"}</td><td>${esc(mode)}</td></tr>`});}
+  $("tables").innerHTML=html||'<span class="muted">no cases finished yet</span>';
+  $("chart1").innerHTML=barChart(rowsA);$("chart2").innerHTML=rowsS.length?barChart(rowsS):'<span class="muted">no groups yet</span>';
+  $("paired").innerHTML=pairs?`<table><tr><th>pair</th><th>helped</th><th>hurt</th><th>both ok / both bad</th><th>exact p</th><th>table</th></tr>${pairs}</table>`:'<span class="muted">needs two arms</span>';
+}
+function renderGpu(g){
+  if(!g)return;gpuHist.push(g);if(gpuHist.length>300)gpuHist.shift();
+  const s=g.gpu||{},o=g.ollama||{};let h="";
+  if(o.cpu_fallback)h+=`<div class="warn">Ollama has NO model weights on the GPU: CPU fallback. Outputs differ on CPU; do not mix this run with GPU results.</div>`;
+  h+=s.available?`memory ${Math.round(s.mem_used_mb)} / ${Math.round(s.mem_total_mb)} MB &middot; use ${s.util_pct}% &middot; temp ${s.temp_c} C`:`GPU: unavailable <span class="muted">(${esc(s.reason||"")})</span>`;
+  h+="<br>"+(o.reachable?((o.models||[]).map(m=>`${esc(m.model)}: ${m.gpu_fraction==null?"-":Math.round(100*m.gpu_fraction)+"% on GPU"}${m.gpu_fraction!=null&&m.gpu_fraction<1&&m.gpu_fraction>0?" (rest on CPU; normal on this 4 GB card)":""}`).join("<br>")||"Ollama up, no model loaded"):`Ollama: unreachable`);
+  $("gpu").innerHTML=h;
+  $("chart3").innerHTML=lineChart(gpuHist,"mem_used_mb",(s.mem_total_mb||4096),"#0072b2","memory used (MB)")+lineChart(gpuHist,"util_pct",100,"#d55e00","use (%)")+lineChart(gpuHist,"temp_c",100,"#c0392b","temperature (C)");
+}
+const RESUMABLE=["interrupted","paused","cancelled","failed"];
+function controlsFor(what,id,st){
+  if(!id)return"";const d=`data-what="${what}" data-id="${esc(id)}"`;let b="";
+  if(st==="running")b+=`<button class="act" data-act="pause" ${d}>&#10074;&#10074; Pause</button>`;
+  if(st==="held")b+=`<button class="act go" data-act="play" ${d}>&#9654; Play</button>`;
+  if(st==="running"||st==="held")b+=`<button class="act stop" data-act="cancel" ${d}>&#10006; Cancel</button>`;
+  if(RESUMABLE.includes(st))b+=`<button class="act go" data-act="resume" ${d}>&#8635; Resume</button>`;
+  return b}
+let lastSuite=null;
+async function loadSuites(){
+  try{const ss=await (await fetch("/api/suites")).json();const su=ss[0];lastSuite=su;
+  if(!su){$("suite").innerHTML='<span class="muted">no Run-all job yet</span>';return}
+  // what the current experiment of the suite is doing (held shows as running at suite level)
+  let st=su.status;const curItem=su.items.find(i=>i.status==="running"||i.status==="held");
+  const shown=curItem&&curItem.status==="held"?"held":st;
+  const pc=su.total?100*su.done/su.total:0;
+  const left=su.status==="finished"?"done":fmt(su.seconds_left)+(su.measured?"":" (first guess; improves as cases are timed)");
+  setHTML($("suite"),`<div><span class="mono">${esc(su.suite_id)}</span> <span class="pill ${esc(shown)}">${esc(shown)}</span>${su.limit?` &middot; <b>limit ${esc(su.limit)}</b> per experiment`:""}<span class="ctl">${controlsFor("suite",su.suite_id,shown==="held"?"held":(st==="running"?"running":st))}</span></div>
+   <div class="bar ${st==="running"?"live":""}" style="margin-top:6px"><div style="width:${pc.toFixed(1)}%"></div></div>
+   <div style="margin:4px 0"><b>${su.done}</b> of <b>${su.total}</b> cases across all experiments (${pc.toFixed(1)}%) &middot; total time left: <b>${esc(left)}</b></div>
+   <table><tr><th>#</th><th>experiment</th><th>status</th><th>cases</th><th>time left</th><th>run</th></tr>${su.items.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.experiment)}${i.args&&i.args.repeats>1?` <span class="muted">x${i.args.repeats} repeats</span>`:""}${i.args&&i.args.arms?` <span class="muted">(${esc(i.args.arms)})</span>`:""}</td><td><span class="pill ${esc(i.status)}">${esc(i.status)}</span></td><td class="n">${i.done} / ${i.total}</td><td>${i.status==="finished"?"-":fmt(i.seconds_left)}</td><td>${i.run_id?`<a href="#" class="open mono" data-id="${esc(i.run_id)}">${esc(i.run_id)}</a>`:""}</td></tr>`).join("")}</table>`);
+  if($("follow").checked&&su.current_run&&su.current_run!==cur&&(st==="running"))connect(su.current_run);
+  }catch(e){}
+}
+async function act(what,action,id){
+  const base=what==="suite"?`/api/suites/${encodeURIComponent(id)}`:`/api/runs/${encodeURIComponent(id)}`;
+  if(action==="cancel"&&!confirm(what==="suite"?"Cancel Run all? The current experiment stops now; finished cases are kept and Resume continues later.":"Cancel this run? It stops now; finished cases are kept and Resume continues later."))return;
+  const r=await fetch(`${base}/${action}`,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===409&&action==="resume"&&what==="run"&&/conditions changed/.test(j.detail||"")){
+    if(confirm("Refused: "+j.detail+"\n\nStart a NEW run instead (force-new-run)?")){waitingForNew=true;await fetch(`${base}/resume`,{method:"POST",headers:{"Content-Type":"application/json"},body:'{"force_new_run":true}'})}}
+  else if(!r.ok)alert(j.detail||("failed: "+r.status));
+  else if(action==="resume"&&what==="run")connect(id);
+  setTimeout(()=>{loadRuns();loadSuites()},600);setTimeout(loadSuites,2000)}
+function connect(id){
+  if(ws){ws.onclose=null;ws.close()}
+  cur=id;gpuHist=[];last=null;seenCase=null;
+  ws=new WebSocket(`ws://${location.host}/ws/${encodeURIComponent(id)}`);
+  ws.onmessage=ev=>{const m=JSON.parse(ev.data);if(m.snapshot&&!m.snapshot.error)render(m.snapshot);if(m.gpu)renderGpu(m.gpu)};
+  ws.onclose=()=>{setTimeout(()=>{if(cur===id)connect(id)},3000)};
+  document.querySelectorAll("#runs tr").forEach(tr=>tr.style.background=tr.dataset.id===id?"#e8f0f8":"");
+}
+async function loadRuns(){
+  try{const rs=await (await fetch("/api/runs")).json();
+  setHTML($("runs"),`<table><tr><th>run</th><th>experiment</th><th>status</th><th></th></tr>${rs.map(r=>`<tr data-id="${esc(r.run_id)}" style="${r.run_id===cur?"background:#e8f0f8":""}"><td class="mono"><a href="#" data-id="${esc(r.run_id)}" class="open">${esc(r.run_id)}</a></td><td>${esc(r.experiment)}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td><td>${controlsFor("run",r.run_id,r.status)}</td></tr>`).join("")}</table>`);
+  // After Start, switch to the run that just appeared instead of staying on the old one.
+  const fresh=rs.find(r=>!knownRuns.has(r.run_id));
+  if(waitingForNew&&fresh){waitingForNew=false;$("msg").textContent="started "+fresh.run_id;connect(fresh.run_id)}
+  rs.forEach(r=>knownRuns.add(r.run_id));
+  if(!cur&&rs.length)connect((rs.find(r=>r.status==="running")||rs[0]).run_id);}catch(e){}
+}
+document.addEventListener("click",async e=>{
+  const t=e.target;
+  if(t.classList.contains("open")){e.preventDefault();connect(t.dataset.id)}
+  if(t.classList.contains("act"))act(t.dataset.what,t.dataset.act,t.dataset.id);
+});
+$("start").onclick=async()=>{const l=parseInt($("limit").value);
+  waitingForNew=true;$("msg").textContent="starting...";
+  const r=await fetch("/api/runs/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({experiment:$("exp").value,limit:isNaN(l)?null:l})});
+  if(!r.ok){waitingForNew=false;let j={};try{j=await r.json()}catch(e){};$("msg").textContent="not started: "+(j.detail||r.status)}
+  [500,1200,2500,5000].forEach(ms=>setTimeout(loadRuns,ms))};
+$("suiteStart").onclick=async()=>{const l=parseInt($("suiteLimit").value);
+  const msg=isNaN(l)?"Run ALL experiments in full? This takes many hours. You can pause, cancel and resume at any time.":`Run all experiments, first ${l} cases of each (a quick check, not usable numbers)?`;
+  if(!confirm(msg))return;
+  const r=await fetch("/api/suites/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({limit:isNaN(l)?null:l})});
+  let j={};try{j=await r.json()}catch(e){}
+  $("suiteMsg").textContent=r.ok?"started "+j.suite_id:"not started: "+(j.detail||r.status);
+  $("follow").checked=true;[700,1500,3000].forEach(ms=>setTimeout(()=>{loadSuites();loadRuns()},ms))};
+$("metric").onchange=()=>last&&render(last);
+setInterval(()=>{if(last&&last.status==="running"){renderProgress();renderNow(last)}},250);  // ticking clocks between snapshots
+loadRuns();setInterval(loadRuns,5000);loadSuites();setInterval(loadSuites,3000);
+</script></body></html>

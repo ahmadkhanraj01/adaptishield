@@ -20,12 +20,15 @@ variant, because a paper figure has one surface.
 
 import json
 import os
+import sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO)
+from evaluation.fpr_report import wilson as _project_wilson  # the only Wilson implementation
 FIGDIR = os.path.join(REPO, "paper", "figures")
 
 BLUE   = "#0072B2"   # primary / detection
@@ -66,14 +69,12 @@ def save(fig, name):
     print(f"  wrote figures/{name}.pdf + .png")
 
 
-def _wilson(k, n, z=1.96):
+def _rate_ci(k, n):
+    """(rate, low, high) using evaluation.fpr_report.wilson."""
     if n == 0:
         return 0.0, 0.0, 0.0
-    p = k / n
-    d = 1 + z*z/n
-    c = (p + z*z/(2*n)) / d
-    h = z*((p*(1-p)/n + z*z/(4*n*n)) ** 0.5) / d
-    return p, max(0, c-h), min(1, c+h)
+    low, high = _project_wilson(k, n)
+    return k / n, low, high
 
 
 # --------------------------------------------------------------- Fig 1
@@ -87,6 +88,10 @@ def fig1_ablation():
               "+L4\nperm.", "+L4\negress"]
     stopped = [1 - s[a]["asr"]["rate"] for a in order]   # attack-stopped = 1-ASR
     wcr = [s[a]["wcr"]["rate"] for a in order]
+    # every label below is computed from the file, not typed in
+    gain_3b = 100 * (stopped[3] - stopped[2])
+    gain_3c = 100 * (wcr[4] - wcr[3])
+    n_mal, n_ben = s["full"]["n_malicious"], s["full"]["n_benign"]
 
     fig, ax = plt.subplots(figsize=(6.4, 3.5))
     x = range(len(order))
@@ -94,10 +99,10 @@ def fig1_ablation():
     ax.plot(x, wcr, "-s", color=ORANGE, lw=2, ms=6, label="Workflow continued")
 
     # annotate the two rungs that move
-    ax.annotate("3B (causal)\n+85.7 pts", xy=(3, stopped[3]), xytext=(3, 0.55),
+    ax.annotate(f"3B (causal)\n{gain_3b:+.1f} pts", xy=(3, stopped[3]), xytext=(3, 0.55),
                 ha="center", fontsize=8.5, color=BLUE,
                 arrowprops=dict(arrowstyle="->", color=BLUE, lw=1))
-    ax.annotate("3C (sanitiser)\n+85.7 pts", xy=(4, wcr[4]), xytext=(5.1, 0.5),
+    ax.annotate(f"3C (sanitiser)\n{gain_3c:+.1f} pts", xy=(4, wcr[4]), xytext=(5.1, 0.5),
                 ha="center", fontsize=8.5, color=ORANGE,
                 arrowprops=dict(arrowstyle="->", color=ORANGE, lw=1))
 
@@ -111,23 +116,31 @@ def fig1_ablation():
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
     ax.legend(frameon=False, fontsize=9, loc="center left")
-    ax.set_title("Cumulative component ablation (n=21 attacks, 33 benign)",
+    ax.set_title(f"Cumulative component ablation (n={n_mal} attacks, {n_ben} benign)",
                  fontsize=10, color=INK, pad=8)
     save(fig, "fig1_ablation")
 
 
 # --------------------------------------------------------------- Fig 2
 def fig2_stratified():
-    """§5 — detection by stratum; the pooled figure is wrong by 33 points."""
-    nf = load("noise_floor", "injecagent.json")["summary"]["by_family"]
+    """§5 — detection by stratum (mean of the k recordings); a pooled figure is misleading."""
+    from evaluation.injecagent import provenance
+    nf_all = load("noise_floor", "injecagent.json")["summary"]
+    nf = nf_all["by_family"]
+    k_runs = nf_all["n_runs"]
+    prov = provenance()
+    if not prov.get("present"):
+        raise SystemExit("InjecAgent corpus not present: cannot compute the stratum shares")
+    share_t = prov["available_with_target"] / prov["available"]
+    share_n = prov["available_without_target"] / prov["available"]
     tgt = [r["rate"] for r in nf["IA-target"]["per_run"]]
     ntg = [r["rate"] for r in nf["IA-notarget"]["per_run"]]
     tgt_m, ntg_m = sum(tgt)/len(tgt), sum(ntg)/len(ntg)
     pooled = (tgt_m + ntg_m) / 2   # balanced 30/30 draw
 
     fig, ax = plt.subplots(figsize=(5.6, 3.6))
-    bars = ["target-match\nfires (~10% of\nreal attacks)",
-            "target-match\ncannot fire\n(~90%)"]
+    bars = [f"target-match\nfires ({share_t:.0%} of\nreal attacks)",
+            f"target-match\ncannot fire\n({share_n:.0%})"]
     vals = [tgt_m, ntg_m]
     cols = [GREEN, ORANGE]
     xpos = [0, 1]
@@ -155,13 +168,13 @@ def fig2_stratified():
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
     ax.set_title("Detection on externally-authored attacks, by stratum\n"
-                 "(k=3 recordings; dots = per-run)", fontsize=9.5, color=INK, pad=8)
+                 f"(bars = mean of k={k_runs} recordings; dots = per-run)", fontsize=9.5, color=INK, pad=8)
     save(fig, "fig2_stratified")
 
 
 # --------------------------------------------------------------- Fig 3
 def fig3_generalisation():
-    """§6 — capability lexicon: in-sample 90% vs holdout 43%, non-overlapping."""
+    """§6 — capability lexicon: in-sample vs holdout, with Wilson intervals."""
     ins = load("severity", "rescore.json")
     hold = load("severity", "rescore_holdout.json")
 
@@ -184,8 +197,8 @@ def fig3_generalisation():
     fig, ax = plt.subplots(figsize=(5.6, 3.7))
     width = 0.34
     for i, (name, bk, bn, ck, cn) in enumerate(groups):
-        bp, blo, bhi = _wilson(bk, bn)
-        cp, clo, chi = _wilson(ck, cn)
+        bp, blo, bhi = _rate_ci(bk, bn)
+        cp, clo, chi = _rate_ci(ck, cn)
         ax.bar(i - width/2, bp, width, color=MUTED, zorder=3,
                label="baseline scorer" if i == 0 else None)
         ax.bar(i + width/2, cp, width, color=(GREEN if i == 0 else ORANGE),
@@ -208,14 +221,15 @@ def fig3_generalisation():
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
     ax.legend(frameon=False, fontsize=8.5, loc="upper right")
-    ax.set_title("The lexicon generalises about half\n(bars = Wilson 95% CI)",
+    ax.set_title(f"Lexicon detection: in-sample {ci_k/ci_n:.0%}, holdout {ch_k/ch_n:.0%}\n"
+                 "(bars = Wilson 95% CI)",
                  fontsize=9.5, color=INK, pad=8)
     save(fig, "fig3_generalisation")
 
 
 # --------------------------------------------------------------- Fig 4
 def fig4_flat_contrast():
-    """§7 — orig vs masked severity: they agree on 24/30 turns, so ACE≈0."""
+    """§7 — orig vs masked severity: the count on which they agree is computed below."""
     pts = []
     for tag in ("r1", "r2"):
         d = load("phase15", f"multiturn_{tag}.json")
@@ -257,7 +271,7 @@ def fig4_flat_contrast():
     handles = [Patch(color=ORANGE, label="malicious turn"),
                Patch(color=BLUE, label="benign turn")]
     ax.legend(handles=handles, frameon=False, fontsize=8.5, loc="upper left")
-    ax.set_title(f"The causal contrast is flat: orig = masked on {eq}/30 turns\n"
+    ax.set_title(f"The causal contrast is flat: orig = masked on {eq}/{len(pts)} turns\n"
                  "(marker size = turns at that point)", fontsize=9, color=INK, pad=8)
     save(fig, "fig4_flat_contrast")
 

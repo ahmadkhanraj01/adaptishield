@@ -120,7 +120,8 @@ def build_manifest(sessions: List[multiturn.Session]) -> dict:
     }
 
 
-def run(sessions: Optional[List[multiturn.Session]] = None) -> dict:
+def run(sessions: Optional[List[multiturn.Session]] = None,
+        tracer=None, on_case=None) -> dict:
     """
     Execute every session turn by turn, in order, through ONE agent.
 
@@ -151,7 +152,13 @@ def run(sessions: Optional[List[multiturn.Session]] = None) -> dict:
 
     for index, case in enumerate(cases, 1):
         print(f"\n[phase15] {index}/{len(cases)}  {case.case_id}")
-        result = agent.run_case(case)
+        if tracer is not None:   # observation only
+            with tracer.stage(case.case_id):
+                result = agent.run_case(case, tracer=tracer)
+        else:
+            result = agent.run_case(case)
+        if on_case:
+            on_case(result, False)
         verdict = result.causal_verdict
 
         if verdict is None:

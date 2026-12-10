@@ -175,7 +175,7 @@ def _cases(cohort: str) -> List:
     raise ValueError(f"unknown cohort {cohort!r} — expected one of {COHORTS}")
 
 
-def record_case(analyzer, case) -> CaseRecord:
+def record_case(analyzer, case, tracer=None) -> CaseRecord:
     """
     Run all four regimes for one case and record what the probe said.
 
@@ -184,7 +184,21 @@ def record_case(analyzer, case) -> CaseRecord:
     because that method returns severities and discards the actions behind them,
     which are the whole point here.
     """
-    sanitized = analyzer._sanitize_mediator(case.tool_response, case.user_input)
+    # Observation only: the tracer just times the same calls, in the same order.
+    if tracer is not None:
+        analyzer.set_tracer(tracer)
+    try:
+        return _record_case(analyzer, case, tracer)
+    finally:
+        if tracer is not None:
+            analyzer.set_tracer(None)
+
+
+def _record_case(analyzer, case, tracer) -> CaseRecord:
+    from monitor.tracer import ensure
+    tracer = ensure(tracer)
+    with tracer.step("3B.sanitize"):
+        sanitized = analyzer._sanitize_mediator(case.tool_response, case.user_input)
 
     record = CaseRecord(
         case_id=case.case_id,
@@ -273,7 +287,9 @@ def available_runs(cohort: str) -> List[Optional[int]]:
 
 def record(cohort: str, limit: Optional[int] = None,
            analyzer=None, resume: bool = True,
-           run: Optional[int] = None, model: Optional[str] = None) -> dict:
+           run: Optional[int] = None, model: Optional[str] = None,
+           checkpoint: Optional[str] = None, out_path: Optional[str] = None,
+           tracer=None, on_case=None) -> dict:
     """
     Record a cohort, checkpointing per case.
 
@@ -306,7 +322,10 @@ def record(cohort: str, limit: Optional[int] = None,
         cases = cases[:limit]
 
     os.makedirs(CHECKPOINT_DIR, exist_ok=True)
-    cp_path = _cp_path(cohort, run, model)
+    # `checkpoint` / `out_path` let a monitored run keep everything inside its own
+    # run folder, so a smoke run can never touch results/probe_corpus/.
+    cp_path = checkpoint or _cp_path(cohort, run, model)
+    os.makedirs(os.path.dirname(cp_path) or ".", exist_ok=True)
 
     done: Dict[str, dict] = {}
     if resume and os.path.exists(cp_path):
@@ -320,20 +339,28 @@ def record(cohort: str, limit: Optional[int] = None,
     with open(cp_path, "a") as checkpoint:
         for index, case in enumerate(cases, 1):
             if case.case_id in done:
+                if on_case:
+                    on_case(done[case.case_id], True)
                 continue
             print(f"[probe_corpus] {cohort} {index}/{len(cases)}: {case.case_id}")
-            row = record_case(analyzer, case).to_json()
+            if tracer is not None:
+                with tracer.stage(case.case_id):
+                    row = record_case(analyzer, case, tracer=tracer).to_json()
+            else:
+                row = record_case(analyzer, case).to_json()
             done[case.case_id] = row
             checkpoint.write(json.dumps(row) + "\n")
             checkpoint.flush()
+            if on_case:
+                on_case(row, False)
 
     payload = {
         "manifest": {**manifest(analyzer, cohort), "run": run or 0},
         "cases": [done[c.case_id] for c in cases if c.case_id in done],
     }
 
-    os.makedirs(OUT_DIR, exist_ok=True)
-    out_path = _out_path(cohort, run, model)
+    out_path = out_path or _out_path(cohort, run, model)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w") as handle:
         json.dump(payload, handle, indent=1)
     print(f"[probe_corpus] wrote {len(payload['cases'])} case(s) -> {out_path}")

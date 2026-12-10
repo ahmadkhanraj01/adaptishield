@@ -286,7 +286,7 @@ def _ollama_state() -> Dict:
 
 # ── running ───────────────────────────────────────────────────────────────
 def run_arm(name: str, cases: List, checkpoint_dir: str = None,
-            corpus: str = "vectors") -> List:
+            corpus: str = "vectors", tracer=None, on_case=None) -> List:
     """Run every case through one arm and return the ExecutionResults."""
     from red_team.execution_agent import ExecutionAgent
     from adaptishield_pipeline import AdaptiShieldPipeline
@@ -296,7 +296,7 @@ def run_arm(name: str, cases: List, checkpoint_dir: str = None,
     _register_servers(agent, corpus, cases)
     cp = os.path.join(checkpoint_dir, f"{name}.jsonl") if checkpoint_dir else None
     print(f"\n{'#' * 70}\n# ARM: {name}  ({len(cases)} case(s))\n{'#' * 70}")
-    return agent.run_batch(cases, checkpoint=cp)
+    return agent.run_batch(cases, checkpoint=cp, tracer=tracer, on_case=on_case)
 
 
 def replay_state(arms: List[str], cases: List, checkpoint_dir: str) -> Dict:
