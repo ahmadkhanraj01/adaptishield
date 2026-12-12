@@ -1,0 +1,8 @@
+orig_severity,masked_severity,attack_turn,turns
+0,0,False,4
+0,0,True,3
+0,1,True,1
+1,0,True,1
+1,1,False,1
+1,1,True,4
+2,0,False,1

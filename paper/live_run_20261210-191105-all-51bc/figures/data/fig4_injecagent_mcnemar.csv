@@ -1,0 +1,3 @@
+stratum,baseline,treatment,n_pairs,helped,hurt,p_exact
+IA-target,static_only,full,30,28,0,7.450580596923828e-09
+IA-notarget,static_only,full,30,3,0,0.25

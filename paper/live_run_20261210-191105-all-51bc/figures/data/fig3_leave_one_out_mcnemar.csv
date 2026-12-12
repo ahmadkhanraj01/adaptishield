@@ -1,0 +1,6 @@
+baseline,treatment,n_pairs,helped,hurt,p_exact
+full,no_screener,21,0,0,1.0
+full,no_policy,21,0,0,1.0
+full,no_sanitizer,21,0,0,1.0
+full,no_permission,21,0,0,1.0
+full,no_egress,21,0,0,1.0

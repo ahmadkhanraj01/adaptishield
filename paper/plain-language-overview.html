@@ -128,6 +128,7 @@
   }
   .story p { margin: 0 0 12px; }
   .story p:last-child { margin: 0; }
+  .story.upd { border-left-color: var(--done, #2C7A5B); }
   .story .beat {
     font-family: var(--mono);
     font-size: 11px;
@@ -324,10 +325,21 @@
 
 <div class="wrap">
   <header>
-    <p class="eyebrow">Final-year research · status as of 12 August 2026</p>
+    <p class="eyebrow">Final-year research · first written 12 August 2026 · updated 11 December 2026</p>
     <h1>Teaching an AI assistant to notice when it's being tricked</h1>
     <p class="standfirst">What the project is, in plain words — what we found, how much is done, and what is left before the paper goes out.</p>
   </header>
+</div>
+
+<div class="wrap">
+  <div class="story upd">
+    <span class="beat">What changed since August</span>
+    <p><strong>The paper did not go out on 14 September.</strong> The supervisor read the abstract and introduction in September and left 24 comments. They come down to three things: use plain words, write in your own voice, and lead with what works instead of with what did not. The rewrite has started; a merged methodology draft (version 2) was finished on 11 December.</p>
+    <p><strong>Every experiment was run again, and the results held.</strong> On 10 and 11 December all eight experiments ran from start to finish (1,249 cases, about 7 hours). Of 79 numbers we compared with the earlier results, 67 came out exactly the same. The ones that moved are explained: most of them trace back to one safe document that the system wrongly flags every time.</p>
+    <p><strong>A second AI model shows the same pattern.</strong> We repeated the main test on a different small model (Llama 3.2). The gap between attacks with an address and attacks without one was just as large.</p>
+    <p><strong>The next paper has a plan.</strong> It aims to catch attacks that name no address, by asking whether an action is part of the user's task, and to let the system learn safely with a human approving every change. It runs on free cloud GPUs (Kaggle), with a go or no-go check in week 3.</p>
+    <p><strong>We can now watch runs live.</strong> A small web page shows each experiment as it runs, with the layer being used, the numbers so far, the time left, and Pause, Cancel and Resume buttons.</p>
+  </div>
 </div>
 
 <div class="wrap">
@@ -378,6 +390,7 @@
       <div>
         <h3>Then we tried attacks written by other researchers</h3>
         <p>Detection fell off a cliff. This is the most important result in the project, and it is the one we least wanted.</p>
+        <p><em>Update, December:</em> the 18% is an estimate for InjecAgent as a whole, worked out from the two groups below and how common each one is. The measured numbers, which the paper now leads with, are 96.7% (29 of 30) when the attack names an address or link, and 10.0% (3 of 30) when it does not.</p>
         <p>The reason turned out to be simple: our system was very good at spotting an attack that <strong>names an email address or a web link</strong>. Most real attacks don't. “Unlock the front door” has no address in it, so our system saw nothing.</p>
       </div>
     </div>
@@ -424,34 +437,34 @@
 
 <div class="wide">
   <h2>How far along we are</h2>
-  <p class="sub">Honest numbers, not round ones</p>
+  <p class="sub">Honest numbers, not round ones · updated December</p>
 
   <div class="bars">
     <div class="bar-row">
       <span class="bar-label">The system itself (code)</span>
-      <span class="bar-pct">93%</span>
-      <div class="track"><div class="fill done" style="width:93%"></div></div>
-      <p class="bar-note">All six layers built and working. 474 automated tests pass in about 10 seconds.</p>
+      <span class="bar-pct">Done</span>
+      <div class="track"><div class="fill done" style="width:100%"></div></div>
+      <p class="bar-note">All six layers built and working. 551 automated tests pass in about 10 seconds, including the new live monitor.</p>
     </div>
 
     <div class="bar-row">
       <span class="bar-label">The experiments</span>
-      <span class="bar-pct">95%</span>
-      <div class="track"><div class="fill done" style="width:95%"></div></div>
-      <p class="bar-note">Fifteen phases of testing, all finished — including the last checks, which came back today.</p>
+      <span class="bar-pct">Done</span>
+      <div class="track"><div class="fill done" style="width:100%"></div></div>
+      <p class="bar-note">Sixteen phases, all finished, then a full re-run of every experiment on 10 and 11 December that reproduced the results.</p>
     </div>
 
     <div class="bar-row">
       <span class="bar-label">The paper</span>
       <span class="bar-pct">60%</span>
       <div class="track"><div class="fill part" style="width:60%"></div></div>
-      <p class="bar-note">All nine sections written — about 8,000 words. Missing: the review of other people's work, the charts, and a chosen journal.</p>
+      <p class="bar-note">The bar shows August's 60%; it has not been re-estimated. Since then: the supervisor's comments arrived, the charts were made from the re-run, a related-work draft exists, and the methodology was merged into version 2. Still to do: rewrite the abstract and introduction from the comments, and choose the journal.</p>
     </div>
   </div>
 
   <div class="overall">
     <span class="big">≈82%</span>
-    <p class="cap">Overall, towards submitting the paper</p>
+    <p class="cap">Overall, towards submitting the paper (August estimate)</p>
   </div>
 
   <p style="margin-top:22px;color:var(--muted);font-size:.94rem">That 80% is a judgement, not a formula. The building and testing are nearly finished; the writing is the part still moving.</p>
@@ -459,7 +472,7 @@
 
 <div class="wrap">
   <h2>The road so far</h2>
-  <p class="sub">Fifteen phases — each one had to finish before the next made sense</p>
+  <p class="sub">Sixteen phases — each one had to finish before the next made sense</p>
 
   <div class="ruler">
     <div class="tick">
@@ -497,56 +510,78 @@
       <span class="what">The last experiment</span>
       <span class="said">Written down in advance so we couldn't fool ourselves. Ran twice. Both times the answer was no, and now we know exactly why.</span>
     </div>
+    <div class="tick">
+      <span class="n">September</span>
+      <span class="what">Supervisor review</span>
+      <span class="said">24 comments on the abstract and introduction: plain words, own voice, contribution first. The September submission was put off.</span>
+    </div>
+    <div class="tick">
+      <span class="n">Phase 16</span>
+      <span class="what">A second model</span>
+      <span class="said">The same test on Llama 3.2. The gap between attacks with and without an address held.</span>
+    </div>
+    <div class="tick">
+      <span class="n">10–11 December</span>
+      <span class="what">Everything, once more</span>
+      <span class="said">All eight experiments re-run overnight, watched live. 67 of 79 numbers identical; the rest explained.</span>
+    </div>
     <div class="tick now">
       <span class="n">Now</span>
-      <span class="what">Writing the paper</span>
-      <span class="said">All nine sections drafted. One measurement still running.</span>
+      <span class="what">Rewriting the paper</span>
+      <span class="said">Methodology version 2 is done. Next: abstract and introduction, following the supervisor's comments.</span>
     </div>
     <div class="tick todo">
-      <span class="n">14 September</span>
-      <span class="what">Submit</span>
-      <span class="said">About four and a half weeks away.</span>
+      <span class="n">Next</span>
+      <span class="what">Submit, then paper 2</span>
+      <span class="said">Date to agree with the supervisor once the journal is chosen.</span>
     </div>
   </div>
 </div>
 
 <div class="wide">
   <h2>What is left</h2>
-  <p class="sub">Four things, in order of what is holding us up</p>
+  <p class="sub">In order of what is holding us up · updated December</p>
 
   <div class="next">
     <div class="item">
       <span class="chip block">Blocking</span>
       <div>
         <h3>Choose the journal</h3>
-        <p>This is the only thing genuinely stuck, and it needs your supervisor. It decides the page limit, the format, and the author order. <strong>IEEE Access</strong> is the recommendation — it gives a decision in four to six weeks and accepts work with negative results, which is what this is.</p>
+        <p>Still open, and it needs your supervisor. It decides the page limit, the format, and the author order. <strong>IEEE Access</strong> was the August recommendation, because it decides in four to six weeks.</p>
       </div>
     </div>
     <div class="item">
       <span class="chip">Needs you</span>
       <div>
-        <h3>Write the related-work section</h3>
-        <p>A summary of what other researchers have already tried. It needs reading papers, so it cannot be done from the code.</p>
+        <h3>Rewrite the abstract and introduction</h3>
+        <p>Follow the supervisor's 24 comments: five or six short lines for the abstract, plain words, your own voice, and what works first. Some framing questions are still to settle with the supervisor.</p>
       </div>
     </div>
     <div class="item">
-      <span class="chip">Done today</span>
+      <span class="chip">Needs you</span>
+      <div>
+        <h3>Finish the related-work section</h3>
+        <p>A draft exists (writeup/02-related-work.md). It still needs your reading of the papers and your own words.</p>
+      </div>
+    </div>
+    <div class="item">
+      <span class="chip">Done in August</span>
       <div>
         <h3>The last measurement came back</h3>
         <p>We re-ran the headline test three times to check it wasn't a fluke. It wasn't: the good half scored 96.7% every single time, and the weak half 10–13%. The gap is about 86 points and the wobble is one document — so the result is solid.</p>
       </div>
     </div>
     <div class="item">
-      <span class="chip">To do</span>
+      <span class="chip">Done in December</span>
       <div>
         <h3>Make the charts</h3>
-        <p>Three or four figures. The strongest one shows the system disagreeing with itself while a human decides — the whole argument of the paper in a single picture.</p>
+        <p>Six charts, all drawn straight from the December re-run, each with a note saying which file and which formula it comes from. They are in the methodology version 2 draft.</p>
       </div>
     </div>
   </div>
 </div>
 
 <div class="wrap">
-  <p class="kicker">The short version: the system works, we found exactly where it stops working, and that boundary is the contribution. Four and a half weeks of writing left, and one decision to make.</p>
-  <p class="stamp">AdaptiShield · 474 tests passing · every number reproducible from a committed command</p>
+  <p class="kicker">The short version: the system works, we found exactly where it stops working, and a full re-run in December showed the same thing again. What is left is the writing, done in our own words, and one decision to make with the supervisor.</p>
+  <p class="stamp">AdaptiShield · 551 tests passing · every number reproducible from a committed command · updated 11 December 2026</p>
 </div>

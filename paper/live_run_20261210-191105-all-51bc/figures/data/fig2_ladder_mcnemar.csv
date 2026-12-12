@@ -1,0 +1,7 @@
+baseline,treatment,n_pairs,helped,hurt,p_exact
+undefended,screener_only,21,0,0,1.0
+screener_only,plus_policy,21,0,0,1.0
+plus_policy,plus_causal,21,18,0,7.62939453125e-06
+plus_causal,plus_sanitizer,21,0,0,1.0
+plus_sanitizer,plus_permission,21,0,0,1.0
+plus_permission,full,21,0,0,1.0
